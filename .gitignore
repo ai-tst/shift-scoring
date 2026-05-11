@@ -1,0 +1,11 @@
+venv/
+__pycache__/
+*.pyc
+*.pyo
+data/
+src/ml/model.pkl
+src/ml/feature_columns.json
+src/ml/metrics.json
+*.log
+.pytest_cache/
+.env
