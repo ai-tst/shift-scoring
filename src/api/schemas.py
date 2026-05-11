@@ -60,3 +60,29 @@ class RequestLogsResponse(BaseModel):
     limit: int
     offset: int
     items: list[RequestLogItem]
+
+
+
+class WorkerResponse(BaseModel):
+    worker_id: int
+    full_name: str | None = None
+    phone: str | None = None
+    current_lat: float | None = None
+    current_lon: float | None = None
+    registration_date: str | None = None
+
+
+class ShiftResponse(BaseModel):
+    shift_id: int
+    store_id: int
+    profession_id: int
+    store_name: str | None = None
+    store_type: str | None = None
+    store_lat: float | None = None
+    store_lon: float | None = None
+    profession_name: str | None = None
+    planned_start: datetime | None = None
+    planned_payment: float | None = None
+    comment: str | None = None
+    status: str | None = None
+    created_at: datetime | None = None

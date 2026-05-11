@@ -16,7 +16,9 @@ from src.api.schemas import (
     RequestLogsResponse,
     ScoreRequest,
     ScoreResponse,
+    ShiftResponse,
     WorkerFeaturesResponse,
+    WorkerResponse,
 )
 from fastapi import Query
 from src.api.scoring import MODEL_VERSION, score_batch_pairs, score_pair
@@ -203,3 +205,67 @@ def list_logs(
         for r in rows
     ]
     return RequestLogsResponse(total=total, limit=limit, offset=offset, items=items)
+
+
+
+@app.get("/workers/{worker_id}", response_model=WorkerResponse)
+def get_worker(worker_id: int) -> WorkerResponse:
+    """Полная инфо по воркеру."""
+    if not _DB_AVAILABLE or SessionLocal is None:
+        raise HTTPException(status_code=503, detail="db not initialized")
+    from sqlalchemy import text
+
+    with SessionLocal() as session:
+        row = session.execute(
+            text(
+                """
+                SELECT worker_id, full_name, phone, current_lat, current_lon, registration_date
+                FROM workers
+                WHERE worker_id = :wid
+                """
+            ),
+            {"wid": worker_id},
+        ).mappings().first()
+
+    if row is None:
+        raise HTTPException(status_code=404, detail=f"worker {worker_id} not found")
+
+    return WorkerResponse(
+        worker_id=row["worker_id"],
+        full_name=row["full_name"],
+        phone=row["phone"],
+        current_lat=row["current_lat"],
+        current_lon=row["current_lon"],
+        registration_date=str(row["registration_date"]) if row["registration_date"] else None,
+    )
+
+
+@app.get("/shifts/{shift_id}", response_model=ShiftResponse)
+def get_shift(shift_id: int) -> ShiftResponse:
+    """Полная инфо по смене с расшифровкой магазина и профессии."""
+    if not _DB_AVAILABLE or SessionLocal is None:
+        raise HTTPException(status_code=503, detail="db not initialized")
+    from sqlalchemy import text
+
+    with SessionLocal() as session:
+        row = session.execute(
+            text(
+                """
+                SELECT s.shift_id, s.store_id, s.profession_id, s.planned_start,
+                       s.planned_payment, s.comment, s.status, s.created_at,
+                       st.name AS store_name, st.type AS store_type,
+                       st.lat AS store_lat, st.lon AS store_lon,
+                       pr.name AS profession_name
+                FROM shifts s
+                LEFT JOIN stores st ON st.store_id = s.store_id
+                LEFT JOIN professions pr ON pr.profession_id = s.profession_id
+                WHERE s.shift_id = :sid
+                """
+            ),
+            {"sid": shift_id},
+        ).mappings().first()
+
+    if row is None:
+        raise HTTPException(status_code=404, detail=f"shift {shift_id} not found")
+
+    return ShiftResponse(**dict(row))
