@@ -9,8 +9,8 @@ class ScoreRequest(BaseModel):
 class ScoreResponse(BaseModel):
     worker_id: int
     shift_id: int
-    score: float
-    features_used: dict
+    score: float | None = None
+    features_used: dict | None = None
     latency_ms: int
 
 
@@ -21,7 +21,7 @@ class BatchScoreRequest(BaseModel):
 class BatchScoreItem(BaseModel):
     worker_id: int
     shift_id: int
-    score: float
+    score: float | None = None
 
 
 class BatchScoreResponse(BaseModel):
