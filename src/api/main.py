@@ -12,10 +12,13 @@ from src.api.schemas import (
     BatchScoreRequest,
     BatchScoreResponse,
     HealthResponse,
+    RequestLogItem,
+    RequestLogsResponse,
     ScoreRequest,
     ScoreResponse,
     WorkerFeaturesResponse,
 )
+from fastapi import Query
 from src.api.scoring import MODEL_VERSION, score_batch_pairs, score_pair
 
 try:
@@ -147,3 +150,56 @@ def features(worker_id: int) -> WorkerFeaturesResponse:
         days_since_last_shift=days_since_last_shift,
         last_active_date=str(last_active_date) if last_active_date is not None else None,
     )
+
+@app.get("/logs", response_model=RequestLogsResponse)
+def list_logs(
+    worker_id: int | None = Query(None, description="Фильтр по worker_id"),
+    shift_id: int | None = Query(None, description="Фильтр по shift_id"),
+    limit: int = Query(50, ge=1, le=500, description="Сколько вернуть (max 500)"),
+    offset: int = Query(0, ge=0, description="Сдвиг для пагинации"),
+) -> RequestLogsResponse:
+    """Просмотр request_logs с пагинацией и фильтрами."""
+    if not _DB_AVAILABLE or SessionLocal is None:
+        raise HTTPException(status_code=503, detail="db not initialized")
+
+    from sqlalchemy import text
+
+    where_parts: list[str] = []
+    params: dict[str, object] = {"limit": limit, "offset": offset}
+    if worker_id is not None:
+        where_parts.append("worker_id = :worker_id")
+        params["worker_id"] = worker_id
+    if shift_id is not None:
+        where_parts.append("shift_id = :shift_id")
+        params["shift_id"] = shift_id
+    where_sql = ("WHERE " + " AND ".join(where_parts)) if where_parts else ""
+
+    count_sql = f"SELECT count(*) FROM request_logs {where_sql}"
+    rows_sql = f"""
+        SELECT id, request_id, worker_id, shift_id, score, features,
+               model_version, latency_ms, created_at
+        FROM request_logs
+        {where_sql}
+        ORDER BY id DESC
+        LIMIT :limit OFFSET :offset
+    """
+
+    with SessionLocal() as session:
+        total = session.execute(text(count_sql), params).scalar() or 0
+        rows = session.execute(text(rows_sql), params).mappings().all()
+
+    items = [
+        RequestLogItem(
+            id=r["id"],
+            request_id=str(r["request_id"]) if r["request_id"] is not None else None,
+            worker_id=r["worker_id"],
+            shift_id=r["shift_id"],
+            score=r["score"],
+            features=r["features"],
+            model_version=r["model_version"],
+            latency_ms=r["latency_ms"],
+            created_at=r["created_at"],
+        )
+        for r in rows
+    ]
+    return RequestLogsResponse(total=total, limit=limit, offset=offset, items=items)

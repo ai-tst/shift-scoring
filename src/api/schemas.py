@@ -1,4 +1,6 @@
+from datetime import datetime
 from pydantic import BaseModel
+from typing import Any
 
 
 class ScoreRequest(BaseModel):
@@ -39,3 +41,22 @@ class HealthResponse(BaseModel):
     status: str
     model_version: str
     db: str
+
+
+class RequestLogItem(BaseModel):
+    id: int
+    request_id: str | None = None
+    worker_id: int | None = None
+    shift_id: int | None = None
+    score: float | None = None
+    features: dict[str, Any] | None = None
+    model_version: str | None = None
+    latency_ms: int | None = None
+    created_at: datetime
+
+
+class RequestLogsResponse(BaseModel):
+    total: int
+    limit: int
+    offset: int
+    items: list[RequestLogItem]
